@@ -1,4 +1,4 @@
-/* POLIS: Strafregister der Polizei Berlin City Roleplay
+/* POLIS: Strafregister der Polizei Neustadt Roleplay
    Online-Modus: geteilte Cloudflare-D1-Datenbank über /api (mit Dienstschlüssel).
    Lokaler Modus: Fallback ohne Server (z. B. GitHub Pages), Daten nur im localStorage. */
 (function () {

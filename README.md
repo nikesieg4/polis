@@ -1,6 +1,6 @@
-# POLIS – Polizei-Datenbank · Berlin City Roleplay
+# POLIS – Polizei-Datenbank · Neustadt Roleplay
 
-Interne Datenbank für die Polizei-Fraktion von **Berlin City Roleplay** auf dem Roblox-Spiel *Emergency Hamburg*.
+Interne Datenbank für die Polizei-Fraktion von **Neustadt Roleplay** auf dem Roblox-Spiel *Emergency Hamburg*.
 
 > **Testversion.** Auf Cloudflare Pages teilen sich alle Beamten eine Datenbank (Cloudflare D1), geschützt durch einen gemeinsamen Dienstschlüssel. Auf GitHub Pages (ohne Server) läuft die Seite im lokalen Modus: Daten nur im eigenen Browser.
 
@@ -97,4 +97,4 @@ Mit Discord-Anmeldung: Sitzungs-Cookie `polis_session` (über `/api/auth/discord
 | GET | `/api/avatar/:robloxId` | Weiterleitung auf das Roblox-Avatarbild |
 
 ## Hinweis
-Dies ist ein **inoffizielles Roleplay-Tool**. Es hat keine Verbindung zur echten Polizei Berlin und enthält keine realen Personendaten. Alle Namen und Einträge sind fiktiv.
+Dies ist ein **inoffizielles Roleplay-Tool**. Es hat keine Verbindung zur echten Polizei und enthält keine realen Personendaten. Alle Namen und Einträge sind fiktiv.
