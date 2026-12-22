@@ -188,7 +188,7 @@
         var ch = [];
         if (patch.status != null && patch.status !== p.status) ch.push('Status: ' + p.status + ' zu ' + patch.status);
         if (patch.danger != null && patch.danger !== p.danger) ch.push(patch.danger ? 'als gefährlich markiert' : 'nicht mehr gefährlich');
-        if (patch.gruppe != null && patch.gruppe !== (p.gruppe || '')) ch.push('Gruppierung: ' + (p.gruppe || 'leer') + ' zu ' + (patch.gruppe || 'leer'));
+        if (patch.gruppe != null && patch.gruppe !== (p.gruppe || '')) ch.push('Fraktion: ' + (p.gruppe || 'leer') + ' zu ' + (patch.gruppe || 'leer'));
         if (patch.gruppeRang != null && patch.gruppeRang !== (p.gruppeRang || '')) ch.push('Rang: ' + (p.gruppeRang || 'leer') + ' zu ' + (patch.gruppeRang || 'leer'));
         if (patch.beschreibung != null && patch.beschreibung !== (p.beschreibung || '')) ch.push('Beschreibung geändert');
         Object.assign(p, patch);
@@ -249,7 +249,7 @@
         m[k] = m[k] || { name: p.gruppe, count: 0 }; m[k].count++;
       });
       Object.keys(local.gruppen || {}).forEach(function (k) {
-        if (!m[k] && local.gruppen[k].beschreibung) m[k] = { name: local.gruppen[k].name, count: 0 };
+        if (!m[k]) m[k] = { name: local.gruppen[k].name, count: 0 };
       });
       return Promise.resolve(Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name); }));
     },
@@ -260,10 +260,20 @@
         return { name: mit[0] ? mit[0].gruppe : (g.name || name), beschreibung: g.beschreibung || '', updatedAt: g.updatedAt || null, updatedBy: g.updatedBy || '', mitglieder: mit };
       });
     },
+    gruppeNeu: function (name) {
+      return LocalStore.gruppen().then(function (l) {
+        var da = l.find(function (g) { return g.name.toLowerCase() === name.toLowerCase(); });
+        if (da) return da.name;
+        local.gruppen = local.gruppen || {};
+        local.gruppen[name.toLowerCase()] = { name: name, beschreibung: '', updatedAt: Date.now(), updatedBy: officerLabel() };
+        llog('Fraktion angelegt', null, name); saveLocal();
+        return name;
+      });
+    },
     gruppeSave: function (name, text) {
       local.gruppen = local.gruppen || {};
       local.gruppen[name.toLowerCase()] = { name: name, beschreibung: text, updatedAt: Date.now(), updatedBy: officerLabel() };
-      llog('Gruppierung beschrieben', null, name + (text ? '' : ' (Beschreibung gelöscht)'));
+      llog('Fraktion beschrieben', null, name + (text ? '' : ' (Beschreibung gelöscht)'));
       saveLocal();
       return Promise.resolve();
     },
@@ -343,6 +353,7 @@
     gruppen: function () { return api('gruppen').then(function (d) { return d.gruppen; }); },
     gruppe: function (name) { return api('gruppen/' + encodeURIComponent(name)); },
     gruppeSave: function (name, text) { return api('gruppen/' + encodeURIComponent(name), { method: 'PUT', body: { beschreibung: text } }); },
+    gruppeNeu: function (name) { return api('gruppen', { method: 'POST', body: { name: name } }).then(function (d) { return d.name; }); },
     hbOpen: function () { return api('haftbefehle?status=offen').then(function (d) { return d.haftbefehle; }); },
     hbForPerson: function (id) { return api('people/' + encodeURIComponent(id) + '/haftbefehle').then(function (d) { return d.haftbefehle; }); },
     hbCreate: function (id, d) {
@@ -366,8 +377,8 @@
   var ui = { akteAlle: false, edit: null, q: '', sq: '', selId: null, msg: '', busy: false, error: '', createError: '', loading: true, tab: 'personen', hbMsg: '' };
   var hbOpenList = [];   // alle offenen Haftbefehle
   var logList = null;    // Protokoll (null = noch nicht geladen)
-  var gruppenList = null; // Gruppierungen (null = noch nicht geladen)
-  var gruppeData = null;  // geöffnete Gruppierung
+  var gruppenList = null; // Fraktionen (null = noch nicht geladen)
+  var gruppeData = null;  // geöffnete Fraktion
   function loadGruppen() {
     return store.gruppen().then(function (l) { gruppenList = l; if (ui.tab === 'gruppen') renderResults(); })
       .catch(function (e) { ui.error = e.message; if (ui.tab === 'gruppen') renderResults(); });
@@ -423,20 +434,22 @@
     $('results').hidden = ui.tab !== 'personen'; $('create').hidden = ui.tab !== 'personen';
     $('hbResults').hidden = ui.tab !== 'hb'; $('logResults').hidden = ui.tab !== 'log';
     $('gruppenResults').hidden = ui.tab !== 'gruppen';
+    $('fraktionNeu').hidden = ui.tab !== 'gruppen' || !canGruppe();
     $('tabLog').hidden = !has('protokoll');
   }
   function renderGruppenResults() {
     var q = ui.q.trim().toLowerCase();
     if (!gruppenList) { $('count').textContent = 'Wird geladen'; $('gruppenResults').innerHTML = ''; return; }
     var list = gruppenList.filter(function (g) { return !q || g.name.toLowerCase().indexOf(q) !== -1; });
-    $('count').textContent = list.length + (list.length === 1 ? ' Gruppierung' : ' Gruppierungen');
+    $('count').textContent = list.length + (list.length === 1 ? ' Fraktion' : ' Fraktionen');
     $('gruppenResults').innerHTML = list.length ? list.map(function (g) {
       var on = ui.view === 'gruppe' && (ui.gruppe || '').toLowerCase() === g.name.toLowerCase();
       return '<button type="button" class="person' + (on ? ' selected' : '') + '" data-action="open-gruppe" data-gruppe="' + esc(g.name) + '">' +
         '<span class="avatar">' + esc(initials(g.name)) + '</span>' +
         '<span class="person-main"><strong>' + esc(g.name) + '</strong></span>' +
+        waBadges(g.waffen) +
         '<span class="person-count">' + g.count + (g.count === 1 ? ' Mitglied' : ' Mitglieder') + '</span></button>';
-    }).join('') : '<div class="placeholder">Noch keine Gruppierungen. Bei einer Person unter „Beschreibung“ eine Gruppierung eintragen.</div>';
+    }).join('') : '<div class="placeholder">' + (q ? 'Keine Fraktion gefunden.' : 'Noch keine Fraktionen. Leg oben eine an oder trag bei einer Person unter „Beschreibung“ eine Fraktion ein.') + '</div>';
   }
   function renderLogResults() {
     var q = ui.q.trim().toLowerCase().replace(/^@+/, '');
@@ -571,7 +584,7 @@
     $('infoView').hidden = !$('infoForm').hidden;
     $('infoView').innerHTML = hasAny
       ? '<dl class="hb-fields">' +
-          '<div><dt>Gruppierung</dt><dd>' + (p.gruppe ? '<button type="button" class="log-person" data-action="find-gruppe" data-gruppe="' + esc(p.gruppe) + '">' + esc(p.gruppe) + '</button>' : '-') + '</dd></div>' +
+          '<div><dt>Fraktion</dt><dd>' + (p.gruppe ? '<button type="button" class="log-person" data-action="find-gruppe" data-gruppe="' + esc(p.gruppe) + '">' + esc(p.gruppe) + '</button>' : '-') + '</dd></div>' +
           '<div><dt>Rang</dt><dd>' + esc(p.gruppeRang || '-') + '</dd></div>' +
           (p.beschreibung ? '<div class="wide"><dt>Beschreibung</dt><dd class="info-text">' + esc(p.beschreibung) + '</dd></div>' : '') +
         '</dl>'
@@ -582,6 +595,7 @@
     if (!p) return;
     $('infoGruppe').value = p.gruppe || ''; $('infoRang').value = p.gruppeRang || ''; $('infoText').value = p.beschreibung || '';
     var gruppen = {};
+    (gruppenList || []).forEach(function (g) { gruppen[g.name] = true; });
     people.forEach(function (x) { if (x.gruppe) gruppen[x.gruppe] = true; });
     $('gruppenListe').innerHTML = Object.keys(gruppen).sort().map(function (g) { return '<option value="' + esc(g) + '">'; }).join('');
     $('infoForm').hidden = false; $('infoView').hidden = true; $('infoEditBtn').hidden = true; $('infoError').textContent = '';
@@ -601,7 +615,8 @@
     var ok = canGruppe();
     if ($('gruppeForm').hidden) $('gruppeEditBtn').hidden = !ok;
     $('gruppeRankNote').hidden = ok;
-    $('gruppeRankNote').textContent = 'Ändern ab A' + ((me && me.gruppeMinRank) || 6) + '.';
+    $('gruppeRankNote').textContent = 'Ändern nur mit dem Recht „Fraktionen bearbeiten“.';
+    $('gruppeDelete').hidden = !(isAdmin && mode === 'server' && d && !d.error && !d.mitglieder.length);
     if (!d) { $('gruppeView').innerHTML = '<span class="empty-note">Wird geladen</span>'; $('gruppeMembers').innerHTML = ''; return; }
     if (d.error) { $('gruppeView').innerHTML = '<span class="error-msg">' + esc(d.error) + '</span>'; $('gruppeMembers').innerHTML = ''; return; }
     $('gruppeView').innerHTML = d.beschreibung
@@ -622,6 +637,7 @@
     var gv = ui.view === 'gruppe';
     $('gruppeBox').hidden = !gv;
     $('record').hidden = gv; $('history').hidden = gv;
+    syncWaffen();
     if (gv) {
       ['infoBox', 'hbBox', 'strafeBox', 'adminBox', 'kripoBox'].forEach(function (id) { $(id).hidden = true; });
       renderGruppe();
@@ -708,6 +724,122 @@
     renderHb();
   }
 
+  // ---------- Waffenscheine (Person und Fraktion) ----------
+  // Es ist immer nur eine Person oder eine Fraktion offen, deshalb gibt es genau einen Zustand.
+  var wa = { pfad: '', data: null, form: null, msg: '', fehler: '', busy: false }; // form: { klasse, id? } (id = entziehen)
+  function waBadges(klassen) {
+    return klassen && klassen.length ? '<span class="wa-badges" title="Gültige Waffenscheine">' + klassen.map(function (k) {
+      return '<span class="wa-klasse">' + esc(k) + '</span>';
+    }).join('') + '</span>' : '';
+  }
+  function waPfad() {
+    if (mode !== 'server') return '';
+    if (ui.view === 'gruppe') return gruppeData && !gruppeData.error ? 'gruppen/' + encodeURIComponent(gruppeData.name) + '/waffenscheine' : '';
+    return findPerson(ui.selId) ? 'people/' + encodeURIComponent(ui.selId) + '/waffenscheine' : '';
+  }
+  function loadWaffen() {
+    var pfad = wa.pfad;
+    if (!pfad) return Promise.resolve();
+    return api(pfad).then(function (d) {
+      if (pfad !== wa.pfad) return;
+      wa.data = d;
+      if (!wa.form) renderWaffen(); // offenes Formular nicht überschreiben
+    }).catch(function (e) { if (pfad === wa.pfad && !wa.data) { wa.fehler = e.message; renderWaffen(); } });
+  }
+  function syncWaffen() {
+    var pfad = waPfad();
+    $('waffenBox').hidden = !pfad || ui.view === 'gruppe';
+    $('gruppeWaffen').hidden = !pfad;
+    if (pfad === wa.pfad) return;
+    wa = { pfad: pfad, data: null, form: null, msg: '', fehler: '', busy: false };
+    renderWaffen(); loadWaffen();
+  }
+  function waForm(k) {
+    var weg = !!wa.form.id;
+    return '<form class="hb-form" data-wa-form>' +
+      (weg
+        ? '<label class="field">Grund für den Entzug<input id="waText" type="text" maxlength="200" required autocomplete="off" placeholder="z. B. Missbrauch, illegaler Überfall"></label>'
+        : '<strong class="small">Voraussetzungen</strong><ul class="wa-liste">' + k.voraussetzungen.map(function (v) { return '<li>' + esc(v) + '</li>'; }).join('') + '</ul>' +
+          '<label class="field">Notiz (optional)<input id="waText" type="text" maxlength="300" autocomplete="off" placeholder="z. B. genehmigt von, Prüfung, Kaution"></label>' +
+          '<label class="wa-check"><input id="waGeprueft" type="checkbox" required> Alle Voraussetzungen sind geprüft und erfüllt</label>') +
+      '<div class="hb-form-actions"><button type="submit" class="btn ' + (weg ? 'btn-red' : 'btn-primary') + '">' + (weg ? 'Entziehen' : 'Ausstellen') + '</button>' +
+      '<button type="button" class="btn-ghost" data-action="wa-cancel">Abbrechen</button></div>' +
+      '<span id="waError" class="error-msg" role="alert"></span></form>';
+  }
+  function waLoeschen(s) {
+    return isAdmin ? '<button type="button" class="mini mini-danger" data-action="wa-delete" data-wid="' + s.id + '">Löschen</button>' : '';
+  }
+  function renderWaffen() {
+    var box = $(ui.view === 'gruppe' ? 'gruppeWaffen' : 'waffenBox');
+    $(ui.view === 'gruppe' ? 'waffenBox' : 'gruppeWaffen').innerHTML = '';
+    var d = wa.data, darf = has('waffenschein');
+    var offen = {};
+    box.querySelectorAll('details[open]').forEach(function (x) { offen[x.dataset.klasse] = true; });
+    var h = ui.view === 'gruppe' ? 'h3' : 'h2';
+    var html = '<' + h + '>Waffenscheine</' + h + '>' + (wa.msg ? '<span class="saved" role="status">' + esc(wa.msg) + '</span>' : '');
+    if (wa.fehler) html += '<span class="error-msg" role="alert">' + esc(wa.fehler) + '</span>';
+    if (!d) { box.innerHTML = html + (wa.fehler ? '' : '<span class="empty-note">Wird geladen</span>'); return; }
+    if (d.fraktionKlassen.length) html += '<div class="wa-fraktion"><span>Fraktion ' + esc(d.fraktion) + ' hat</span>' + waBadges(d.fraktionKlassen) + '</div>';
+    html += d.klassen.map(function (k) {
+      var alle = d.waffenscheine.filter(function (s) { return s.klasse === k.key; });
+      var s = alle.find(function (x) { return x.status === 'gueltig'; });
+      var alt = alle.filter(function (x) { return x.status !== 'gueltig'; });
+      var sperre = !s && d.sperren[k.key];
+      var form = wa.form && wa.form.klasse === k.key;
+      return '<div class="wa' + (s ? ' wa-gueltig' : '') + '"><div class="wa-kopf"><span class="wa-klasse">' + esc(k.key) + '</span><strong>' + esc(k.name) + '</strong>' +
+          '<span class="chip ' + (s ? 'chip-green">Gültig' : alt.length ? 'chip-red">Entzogen' : '">Nicht vorhanden') + '</span>' +
+          (!darf || form ? '' : s
+            ? '<button type="button" class="mini mini-danger" data-action="wa-form" data-klasse="' + esc(k.key) + '" data-wid="' + s.id + '">Entziehen</button>'
+            : '<button type="button" class="mini" data-action="wa-form" data-klasse="' + esc(k.key) + '"' + (sperre ? ' disabled' : '') + '>Ausstellen</button>') +
+          (s ? waLoeschen(s) : '') + '</div>' +
+        (s ? '<span class="muted small">Ausgestellt von ' + esc(s.ausgestelltVon) + ', ' + esc(dateTime(s.createdAt)) + '</span>' +
+          (s.notiz ? '<span class="small">' + esc(s.notiz) + '</span>' : '') : '') +
+        (darf && sperre ? '<span class="small wa-sperre">' + esc(sperre) + '</span>' : '') +
+        (form ? waForm(k) : '') +
+        '<details data-klasse="' + esc(k.key) + '"' + (offen[k.key] ? ' open' : '') + '><summary>Waffen, Voraussetzungen und Auflagen' + (alt.length ? ', frühere Scheine (' + alt.length + ')' : '') + '</summary>' +
+          '<dl><dt>Zweck</dt><dd>' + esc(k.zweck) + '</dd><dt>Abgedeckte Waffen (Beispiele)</dt><dd>' + esc(k.waffen) + '</dd>' +
+          '<dt>Voraussetzungen</dt><dd><ul class="wa-liste">' + k.voraussetzungen.map(function (v) { return '<li>' + esc(v) + '</li>'; }).join('') + '</ul></dd>' +
+          '<dt>Auflagen</dt><dd>' + esc(k.auflagen) + '</dd>' +
+          (alt.length ? '<dt>Frühere Scheine</dt>' + alt.map(function (x) {
+            return '<dd>Ausgestellt von ' + esc(x.ausgestelltVon) + ', ' + esc(dateTime(x.createdAt)) + '. Entzogen von ' + esc(x.entzogenVon) + ', ' + esc(dateTime(x.entzogenAt)) +
+              '. Grund: ' + esc(x.entzogenGrund) + ' ' + waLoeschen(x) + '</dd>';
+          }).join('') : '') + '</dl></details></div>';
+    }).join('');
+    box.innerHTML = html;
+  }
+  function waFertig(msg) {
+    wa.form = null; wa.busy = false; wa.msg = msg;
+    if (gruppenList) loadGruppen();
+    if (ui.tab === 'log') loadLog();
+    return loadWaffen();
+  }
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest('[data-action^="wa-"]');
+    if (!el || blockIfNoOfficer(ev)) return;
+    var a = el.dataset.action;
+    if (a === 'wa-form') {
+      wa.form = { klasse: el.dataset.klasse, id: Number(el.dataset.wid) || 0 }; wa.msg = '';
+      renderWaffen(); $('waText').focus();
+    } else if (a === 'wa-cancel') {
+      wa.form = null; renderWaffen();
+    } else if (a === 'wa-delete') {
+      if (!confirm('Diesen Waffenschein endgültig löschen? Er verschwindet auch aus dem Verlauf.')) return;
+      api('waffenscheine/' + el.dataset.wid, { method: 'DELETE' }).then(function () { return waFertig('Waffenschein gelöscht.'); })
+        .catch(function (e) { wa.msg = e.message; renderWaffen(); });
+    }
+  });
+  document.addEventListener('submit', function (ev) {
+    if (!ev.target.matches('[data-wa-form]')) return;
+    ev.preventDefault();
+    if (blockIfNoOfficer(ev) || !wa.form || wa.busy) return;
+    var f = wa.form, pfad = wa.pfad, text = $('waText').value.trim();
+    wa.busy = true;
+    (f.id ? api('waffenscheine/' + f.id, { method: 'PATCH', body: { grund: text } })
+      : api(pfad, { method: 'POST', body: { klasse: f.klasse, notiz: text, geprueft: $('waGeprueft').checked } }))
+      .then(function () { if (pfad === wa.pfad) return waFertig('Klasse ' + f.klasse + (f.id ? ' entzogen.' : ' ausgestellt.')); })
+      .catch(function (e) { if (pfad !== wa.pfad) return; wa.busy = false; if ($('waError')) $('waError').textContent = e.message; });
+  });
+
   // ---------- Haftbefehle ----------
   function discordText(h) {
     return '🔗 • Haftbefehl • 🔗\n' +
@@ -768,7 +900,7 @@
   function afterHbChange(p) {
     return Promise.all([loadHb(p.id), store.hbOpen().then(function (l) { hbOpenList = l; })]).then(function () {
       p.haftbefehle = (hbByPerson[p.id] || []).filter(function (h) { return h.status === 'offen'; }).length;
-      renderResults(); renderRecord();
+      renderResults(); renderRecord(); loadWaffen();
     });
   }
   function closeHbForm() {
@@ -821,7 +953,7 @@
       p.offen = a.filter(function (e) { return !e.erledigt; }).length;
       a.forEach(function (e) { if (e.created_at > (p.letzterEintrag || 0)) p.letzterEintrag = e.created_at; });
       ui.busy = false;
-      renderResults(); renderRecord();
+      renderResults(); renderRecord(); loadWaffen();
     });
   }
   function run(p, promise, msg) {
@@ -1176,6 +1308,23 @@
     $('gruppeForm').hidden = false; $('gruppeView').hidden = true; $('gruppeEditBtn').hidden = true;
     $('gruppeText').focus();
   });
+  $('fraktionNeu').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = $('fraktionName').value.trim();
+    if (blockIfNoOfficer(ev) || !name) return;
+    $('fraktionMsg').textContent = '';
+    store.gruppeNeu(name).then(function (n) {
+      $('fraktionName').value = ''; ui.q = ''; $('q').value = '';
+      loadGruppen(); openGruppe(n);
+    }).catch(function (e) { $('fraktionMsg').textContent = e.message; });
+  });
+  $('gruppeDelete').addEventListener('click', function (ev) {
+    if (blockIfNoOfficer(ev) || !gruppeData) return;
+    if (!confirm('Fraktion „' + gruppeData.name + '“ mit Beschreibung und Waffenscheinen endgültig löschen?')) return;
+    api('gruppen/' + encodeURIComponent(gruppeData.name), { method: 'DELETE' }).then(function () {
+      ui.view = 'person'; gruppeData = null; loadGruppen(); renderResults(); renderRecord();
+    }).catch(function (e) { $('gruppeView').innerHTML = '<span class="error-msg" role="alert">' + esc(e.message) + '</span>'; });
+  });
   $('gruppeCancel').addEventListener('click', closeGruppeForm);
   $('gruppeForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
@@ -1366,7 +1515,7 @@
     store.update(p.id, patch).then(function (np) {
       btn.disabled = false;
       Object.assign(p, { gruppe: np.gruppe, gruppeRang: np.gruppeRang, beschreibung: np.beschreibung });
-      closeInfoForm(); gruppenList = null; if (ui.tab === 'gruppen') loadGruppen(); renderResults(); renderRecord();
+      closeInfoForm(); gruppenList = null; if (ui.tab === 'gruppen') loadGruppen(); renderResults(); renderRecord(); loadWaffen();
       if (ui.tab === 'log') loadLog();
     }).catch(function (e) { btn.disabled = false; $('infoError').textContent = e.message; });
   });
@@ -1417,6 +1566,7 @@
       if (!ui.edit && $('infoForm').hidden) { refreshPeople(); if (ui.selId) { loadAkte(ui.selId, true); loadHb(ui.selId); } }
       if (ui.tab === 'log') loadLog();
       if (ui.tab === 'gruppen') loadGruppen();
+      loadWaffen();
       if (ui.view === 'gruppe' && $('gruppeForm').hidden) store.gruppe(ui.gruppe).then(function (d) { if (ui.view === 'gruppe') { gruppeData = d; renderRecord(); } }).catch(function () {});
       if (authMode === 'discord') api('me').then(function (m) { me = m; setPerms(m); renderMe(); renderPermUi(); renderRecord(); }).catch(function () {});
       if (view === 'schicht') loadSchicht();
@@ -1429,6 +1579,7 @@
   // ======================================================================
   var view = 'db';
   function renderPermUi() {
+    if (wa.pfad && !wa.form) renderWaffen();
     var server = mode === 'server';
     var show = {
       schicht: server, // „Im Dienst“ sieht jeder; die eigene Uhr nur mit Recht „schicht“

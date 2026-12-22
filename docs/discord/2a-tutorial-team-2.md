@@ -6,8 +6,8 @@
 • **„Für Discord kopieren“** – fertiger Text für den Haftbefehl-Channel, einfach einfügen.
 • Person gefasst? **„Vollstreckt“** und danach die Strafe vergeben.
 
-## 🏴 Gruppierungen
-Bei einer Person unter **„Beschreibung“** → **Bearbeiten**: Gruppierung (z. B. Kartell), Rang darin und Beschreibung eintragen. Ein Klick auf die Gruppierung zeigt alle bekannten Mitglieder.
+## 🏴 Fraktionen
+Bei einer Person unter **„Beschreibung“** → **Bearbeiten**: Fraktion (z. B. Kartell), Rang darin und Beschreibung eintragen. Ein Klick auf die Fraktion zeigt alle bekannten Mitglieder.
 
 ## ⏱️ Schicht
 1. Oben **„Schicht“**.

@@ -312,7 +312,7 @@ body.no-officer #hbNewBtn { opacity: 0.45; cursor: not-allowed; }
   background: var(--card); color: var(--text); font-size: 14px; font-family: inherit; resize: vertical;
 }
 
-/* Gruppierungen */
+/* Fraktionen */
 .gruppe-title { font-size: 20px; font-weight: 700; }
 .gruppe-text { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text-2); }
 #gruppeText {
@@ -549,3 +549,25 @@ body[class*="bg-"] { background-attachment: fixed; }
 .bg-label { padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; font-weight: 600; }
 .bg-label .muted { font-weight: 400; font-size: 12px; }
 .settings-gate { background: rgba(6, 10, 20, 0.55); }
+
+/* Waffenscheine */
+.fraktion-neu { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fraktion-neu .error-msg:empty { display: none; }
+.wa-box { display: flex; flex-direction: column; gap: 8px; }
+.wa { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 6px; background: var(--inset); border: 1px solid var(--line-soft); }
+.wa-gueltig { border-color: #24573D; }
+.wa-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wa-kopf strong { font-size: 14px; font-weight: 600; margin-right: auto; }
+.wa-badges { display: inline-flex; gap: 4px; }
+.wa-klasse { min-width: 30px; padding: 2px 6px; border-radius: 4px; background: var(--accent-bg); color: #C3D5FF; font-family: var(--mono); font-size: 12px; font-weight: 600; text-align: center; }
+.wa-fraktion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+.wa-sperre { color: var(--amber); }
+.wa .mini:disabled { opacity: 0.45; cursor: not-allowed; }
+.wa summary { font-size: 12px; color: var(--muted); cursor: pointer; padding: 4px 0; }
+.wa summary:hover { color: var(--text); }
+.wa dl { margin: 6px 0 0; font-size: 13px; line-height: 1.5; }
+.wa dt { color: var(--muted); font-size: 12px; }
+.wa dd { margin: 0 0 8px; color: var(--text-2); overflow-wrap: anywhere; }
+.wa-liste { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.wa-check { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14px; cursor: pointer; }
+.wa-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }

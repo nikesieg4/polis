@@ -9,8 +9,8 @@ Oben **„Schicht“** → rechts **„Alle Beamten“**:
 • **„Beenden“** bei vergessenen Schichten (wird protokolliert)
 • **Wochenquote festlegen** *(Polizei Leitung)*: Stunden eintragen → **Festlegen**. Gilt ab der gewählten Woche, bis eine neue festgelegt wird.
 
-## 🏴 Gruppierungen beschreiben
-Tab **„Gruppierungen“** → Gruppierung anklicken → **„Bearbeiten“**: Gebiet, Erkennungszeichen, Fahrzeuge, Aktivitäten. Die Mitglieder pflegt das Team bei den einzelnen Personen.
+## 🏴 Fraktionen beschreiben
+Tab **„Fraktionen“** → Fraktion anklicken → **„Bearbeiten“**: Gebiet, Erkennungszeichen, Fahrzeuge, Aktivitäten. Die Mitglieder pflegt das Team bei den einzelnen Personen.
 
 ## 🕵️ Kripo-Markierung *(Kripo / Leitung)*
 Person öffnen → **„Kripo-Markierung“** → Haken setzen und **Hinweis für Polizisten** eintragen (z. B. *Nicht festnehmen, Kripo-Leitung informieren*) → **Speichern**.

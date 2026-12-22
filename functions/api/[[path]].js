@@ -15,6 +15,7 @@ import { einheitFuer } from '../../lib/rollen.js';
 import { KATALOG, KATALOG_BY_NR, label, katalogFuer } from '../../lib/katalog.js';
 import { REGISTER_SCHEMA, handleRegister } from '../../lib/register.js';
 import { GRUNDRISS_SCHEMA, handleGrundrisse } from '../../lib/grundriss.js';
+import { WAFFENSCHEIN_SCHEMA, handleWaffenschein } from '../../lib/waffenschein.js';
 
 const STATUSES = ['Sauber', 'Bewährung', 'Fahndung'];
 
@@ -75,6 +76,7 @@ const SCHEMA = [
   ...SCHICHT_SCHEMA,
   ...REGISTER_SCHEMA,
   ...GRUNDRISS_SCHEMA,
+  ...WAFFENSCHEIN_SCHEMA,
   // Persönliche Einstellungen je Discord-Konto (z. B. Hintergrundmuster)
   // Eigener Tabellenname: „einstellungen“ ist schon die Tabelle der Rechte-Seite (key/value)
   `CREATE TABLE IF NOT EXISTS nutzer_einstellungen (
@@ -343,7 +345,7 @@ async function handle(context) {
     if (!keyMatches(request.headers.get('x-polis-key'), env.POLIS_KEY)) return fail(401, 'Falscher Dienstschlüssel.');
     const keyAdmin = keyMatches(request.headers.get('x-polis-admin'), env.POLIS_KEY_ADMIN);
     // Ohne Discord gibt es keine Rollen: alles außer Admin-Funktionen; Admin-Passwort schaltet Management und Admin frei
-    perms = new Set(PERM_KEYS.filter((k) => k !== 'rechte' && (keyAdmin || !['admin', 'schicht_alle', 'quote', 'grundrisse'].includes(k))));
+    perms = new Set(PERM_KEYS.filter((k) => k !== 'rechte' && (keyAdmin || !['admin', 'schicht_alle', 'quote', 'grundrisse', 'waffenschein'].includes(k))));
     if (route === 'auth') return json({ ok: true });
     const dec = (h) => { try { return clean(decodeURIComponent(request.headers.get(h) || ''), 60); } catch { return ''; } };
     officer = { name: dec('x-polis-name'), nr: dec('x-polis-nr').slice(0, 20) };
@@ -446,6 +448,9 @@ async function handle(context) {
     const r = await handleGrundrisse(ctx);
     if (r) return r;
   }
+  if (parts[0] === 'waffenscheine' || (parts.length === 3 && parts[2] === 'waffenscheine' && (parts[0] === 'people' || parts[0] === 'gruppen'))) {
+    return handleWaffenschein(ctx);
+  }
   if (parts[0] === 'rechte') {
     if (!discordConfigured(env) || viaKey) return fail(400, 'Rechte gibt es nur mit Discord-Anmeldung.');
     if (!can('rechte')) return deny('rechte');
@@ -467,18 +472,50 @@ async function handle(context) {
     }
   }
 
-  // ---------- Gruppierungen ----------
-  // GET /api/gruppen – alle Gruppierungen mit Mitgliederzahl
+  // ---------- Fraktionen (Tabelle und Pfad heißen „gruppen“) ----------
+  // GET /api/gruppen – alle Fraktionen mit Mitgliederzahl und gültigen Waffenscheinen
   if (parts[0] === 'gruppen' && parts.length === 1 && method === 'GET') {
     const { results } = await db.prepare(
-      `SELECT g.name, COUNT(p.num) AS count, gr.beschreibung
+      `SELECT g.name, COUNT(p.num) AS count, gr.beschreibung,
+              (SELECT GROUP_CONCAT(w.klasse) FROM waffenscheine w WHERE w.fraktion = g.name AND w.status = 'gueltig') AS waffen
          FROM (SELECT gruppe AS name FROM people WHERE gruppe IS NOT NULL AND gruppe != ''
-               UNION SELECT name FROM gruppen WHERE beschreibung IS NOT NULL AND beschreibung != '') g
+               UNION SELECT name FROM gruppen) g
          LEFT JOIN people p ON p.gruppe = g.name COLLATE NOCASE
          LEFT JOIN gruppen gr ON gr.name = g.name COLLATE NOCASE
         GROUP BY g.name COLLATE NOCASE ORDER BY COUNT(p.num) DESC, g.name`
     ).all();
-    return json({ gruppen: results.map((r) => ({ name: r.name, count: r.count || 0, hatBeschreibung: !!r.beschreibung })) });
+    return json({ gruppen: results.map((r) => ({ name: r.name, count: r.count || 0, hatBeschreibung: !!r.beschreibung, waffen: r.waffen ? r.waffen.split(',') : [] })) });
+  }
+
+  // POST /api/gruppen  { name } – Fraktion anlegen (auch ohne Mitglieder)
+  if (parts[0] === 'gruppen' && parts.length === 1 && method === 'POST') {
+    if (!can('gruppen')) return deny('gruppen');
+    const name = clean((await readBody(request)).name, 60);
+    if (!name) return fail(400, 'Name fehlt.');
+    const da = await db.prepare('SELECT gruppe AS name FROM people WHERE gruppe = ? COLLATE NOCASE LIMIT 1').bind(name).first()
+      || await db.prepare('SELECT name FROM gruppen WHERE name = ?').bind(name).first();
+    if (da) return json({ name: da.name, existed: true });
+    await db.batch([
+      db.prepare('INSERT INTO gruppen (name, updated_at, updated_by) VALUES (?, ?, ?)').bind(name, Date.now(), beamter),
+      logIt('Fraktion angelegt', null, name)
+    ]);
+    return json({ name }, 201);
+  }
+
+  // DELETE /api/gruppen/:name  (Admin) – nur ohne Mitglieder; löscht auch die Waffenscheine der Fraktion
+  if (parts[0] === 'gruppen' && parts.length === 2 && method === 'DELETE') {
+    if (!isAdmin) return needAdmin();
+    const g = await db.prepare('SELECT name FROM gruppen WHERE name = ?').bind(clean(parts[1], 60)).first();
+    if (!g) return fail(404, 'Fraktion nicht gefunden.');
+    if (await db.prepare('SELECT num FROM people WHERE gruppe = ? COLLATE NOCASE LIMIT 1').bind(g.name).first()) {
+      return fail(409, 'Die Fraktion hat noch Mitglieder. Trag sie zuerst bei den Personen aus.');
+    }
+    await db.batch([
+      db.prepare('DELETE FROM waffenscheine WHERE fraktion = ?').bind(g.name),
+      db.prepare('DELETE FROM gruppen WHERE name = ?').bind(g.name),
+      logIt('Fraktion gelöscht (Admin)', null, g.name)
+    ]);
+    return json({ ok: true });
   }
 
   // GET /api/gruppen/:name – Beschreibung und Mitglieder
@@ -494,7 +531,7 @@ async function handle(context) {
                 (SELECT MAX(created_at) FROM haftbefehle h WHERE h.person_num = p.num) AS letzter_hb
          FROM people p WHERE p.gruppe = ? COLLATE NOCASE ORDER BY p.name`
     ).bind(name).all();
-    if (!g && !results.length) return fail(404, 'Gruppierung nicht gefunden.');
+    if (!g && !results.length) return fail(404, 'Fraktion nicht gefunden.');
     return json({
       name: results[0] ? results[0].gruppe : g.name,
       beschreibung: (g && g.beschreibung) || '',
@@ -504,7 +541,7 @@ async function handle(context) {
     });
   }
 
-  // PUT /api/gruppen/:name  { beschreibung }  – ab A6 (bzw. POLIS_GRUPPE_MIN_RANK) oder Admin
+  // PUT /api/gruppen/:name  { beschreibung }  – Recht „gruppen“
   if (parts[0] === 'gruppen' && parts.length === 2 && method === 'PUT') {
     if (!can('gruppen')) return deny('gruppen');
     const name = clean(parts[1], 60);
@@ -517,7 +554,7 @@ async function handle(context) {
       db.prepare(`INSERT INTO gruppen (name, beschreibung, updated_at, updated_by) VALUES (?, ?, ?, ?)
                   ON CONFLICT(name) DO UPDATE SET beschreibung = excluded.beschreibung, updated_at = excluded.updated_at, updated_by = excluded.updated_by`)
         .bind(name, text || null, Date.now(), beamter),
-      logIt('Gruppierung beschrieben', null, name + (text ? '' : ' (Beschreibung gelöscht)'))
+      logIt('Fraktion beschrieben', null, name + (text ? '' : ' (Beschreibung gelöscht)'))
     ]);
     return json({ ok: true });
   }
@@ -628,7 +665,7 @@ async function handle(context) {
           }
         }
       }
-      // Beschreibung: Gruppierung, Rang darin, freier Text – darf jeder Beamte ändern
+      // Beschreibung: Fraktion, Rang darin, freier Text – darf jeder Beamte ändern
       const gruppe = b.gruppe != null ? clean(b.gruppe, 60) : (person.gruppe || '');
       const gruppeRang = b.gruppeRang != null ? clean(b.gruppeRang, 60) : (person.gruppe_rang || '');
       const beschreibung = b.beschreibung != null ? String(b.beschreibung).replace(/\r/g, '').trim().slice(0, 2000) : (person.beschreibung || '');
@@ -636,7 +673,7 @@ async function handle(context) {
         .bind(status, danger, name, roblox, robloxId, gruppe || null, gruppeRang || null, beschreibung || null, num).first();
       const changes = [];
       const was = (v) => v ? v : 'leer';
-      if (gruppe !== (person.gruppe || '')) changes.push('Gruppierung: ' + was(person.gruppe) + ' zu ' + was(gruppe));
+      if (gruppe !== (person.gruppe || '')) changes.push('Fraktion: ' + was(person.gruppe) + ' zu ' + was(gruppe));
       if (gruppeRang !== (person.gruppe_rang || '')) changes.push('Rang: ' + was(person.gruppe_rang) + ' zu ' + was(gruppeRang));
       if (beschreibung !== (person.beschreibung || '')) changes.push('Beschreibung geändert');
       if (status !== person.status) changes.push('Status: ' + person.status + ' zu ' + status);
@@ -654,6 +691,7 @@ async function handle(context) {
       await db.batch([
         db.prepare('DELETE FROM akte WHERE person_num = ?').bind(num),
         db.prepare('DELETE FROM haftbefehle WHERE person_num = ?').bind(num),
+        db.prepare('DELETE FROM waffenscheine WHERE person_num = ?').bind(num),
         db.prepare('DELETE FROM people WHERE num = ?').bind(num),
         logIt('Person gelöscht (Admin)', null, person.name + ' (@' + person.roblox + ', P-' + (1000 + num) + ')')
       ]);
