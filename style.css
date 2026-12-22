@@ -433,7 +433,6 @@ body.no-officer #hbNewBtn { opacity: 0.45; cursor: not-allowed; }
 /* Strafkatalog laut Aushang */
 .cat-group { margin: 10px 0 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .cat-group:first-child { margin-top: 0; }
-.strafe-btn .nr { display: inline-block; min-width: 22px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .strafe-btn .price { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .strafe-zusatz { font-family: var(--sans); font-size: 11px; color: var(--amber); }
 .strafe-hinweis { font-size: 11px; color: #C9B5FF; background: #2D1F4A; padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
@@ -571,3 +570,9 @@ body[class*="bg-"] { background-attachment: fixed; }
 .wa-liste { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--text-2); }
 .wa-check { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14px; cursor: pointer; }
 .wa-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+
+/* Strafkatalog: Gesetzestext und Höchstbetrag */
+.strafe-btn { flex-shrink: 0; }
+.strafe-btn .name { flex: 1 1 200px; min-width: 0; }
+.strafe-text { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.due-max { flex-basis: 100%; font-size: 13px; color: var(--amber); }

@@ -10,6 +10,7 @@
 
   // Strafkatalog: wird vom Server geladen (lib/katalog.js), siehe loadKatalog()
   var KATALOG = [];
+  var MAX_GESAMT = 8000; // Strafzumessung Nr. 3: Höchstbetrag für gleichzeitig begangene Straftaten
   function loadKatalog() {
     return fetch('/api/katalog').then(function (r) { return r.ok ? r.json() : { katalog: [] }; })
       .catch(function () { return { katalog: [] }; })
@@ -71,8 +72,8 @@
   }
   function strafeText(e) {
     var c = catFor(e);
-    // haft: 1 = ins Gefängnis bringen; ältere Einträge hatten Minuten
-    var t = euro(e.geld) + (c ? (e.haft ? ' + Haft' : '') : (e.haft ? ', ' + e.haft + ' Min. Haft' : ''));
+    // haft: 1 = ins Gefängnis bringen (auch bei Strafen aus dem alten Katalog); ganz alte Einträge hatten Minuten
+    var t = euro(e.geld) + (c || e.nr || e.haft === 1 ? (e.haft ? ' + Haft' : '') : (e.haft ? ', ' + e.haft + ' Min. Haft' : ''));
     return t + (c && c.zusatz ? ', ' + c.zusatz : '');
   }
   function chipClass(status) {
@@ -666,6 +667,7 @@
       : offen.length
         ? '<div class="due"><div class="due-label">Ausstehend</div>' +
             '<div class="due-values"><span><strong>' + euro(oGeld) + '</strong> Geldstrafe</span>' +
+              (offen.length > 1 && oGeld > MAX_GESAMT ? '<span class="due-max">Bei gleichzeitig begangenen Straftaten zusammen höchstens ' + euro(MAX_GESAMT) + '</span>' : '') +
               (oHaft ? '<span class="due-haft"><strong>Haft</strong> ins Gefängnis bringen</span>' : '<span class="muted">keine Haft</span>') + '</div>' +
             (has('strafen') ? '<button type="button" class="btn btn-primary" data-action="all-done"' + (ui.busy ? ' disabled' : '') + '>Erledigt</button>' : '') + '</div>'
         : '<div class="due due-none">Nichts ausstehend.</div>';
@@ -929,8 +931,9 @@
     var q = ui.sq.trim().toLowerCase().replace(/^§\s*/, '');
     var list = KATALOG.filter(function (c) {
       if (!q) return true;
-      // Nummer laut Aushang, Paragraph („249“, „StVO“) oder Name
-      return String(c.nr) === q || c.para.toLowerCase().replace(/§\s*/g, '').indexOf(q) !== -1 ||
+      // Nur eine Zahl („13“) meint genau diesen Paragraphen, sonst Name, Bereich oder Gesetzestext
+      if (/^\d+$/.test(q)) return c.para.replace(/\D/g, '') === q;
+      return (c.para + ' ' + (c.text || '')).toLowerCase().indexOf(q) !== -1 ||
         c.name.toLowerCase().indexOf(q) !== -1 || c.gruppe.toLowerCase().indexOf(q) !== -1 ||
         (c.hinweis || '').toLowerCase().indexOf(q) !== -1 || (c.zusatz || '').toLowerCase().indexOf(q) !== -1;
     });
@@ -939,8 +942,9 @@
       var head = c.gruppe !== last ? '<h4 class="cat-group">' + esc(c.gruppe) + '</h4>' : '';
       last = c.gruppe;
       return head + '<button type="button" class="strafe-btn" data-action="give" data-nr="' + c.nr + '"' + (ui.busy ? ' disabled' : '') + '>' +
-        '<span class="name"><span class="nr">' + c.nr + '</span> <span class="para">' + esc(c.para) + '</span> ' + esc(c.name) +
-          (c.hinweis ? ' <span class="strafe-hinweis">' + esc(c.hinweis) + '</span>' : '') + '</span>' +
+        '<span class="name"><span class="para">' + esc(c.para) + '</span> ' + esc(c.name) +
+          (c.hinweis ? ' <span class="strafe-hinweis">' + esc(c.hinweis) + '</span>' : '') +
+          (c.text ? '<span class="strafe-text">' + esc(c.text) + '</span>' : '') + '</span>' +
         '<span class="price">' + esc(katalogPreis(c)) + (c.zusatz ? '<span class="strafe-zusatz">' + esc(c.zusatz) + '</span>' : '') + '</span></button>';
     }).join('') : '<span class="empty-note">Keine Strafe gefunden.</span>';
     $('strafeMsg').textContent = ui.msg;

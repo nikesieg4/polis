@@ -6,7 +6,7 @@ Interne Datenbank für die Polizei-Fraktion von **Neustadt Roleplay** auf dem Ro
 
 ## Funktionen
 - **Personensuche** (links): Suche nach RP-Name oder Roblox-Name. Schon beim Tippen erscheinen Vorschläge mit Avatar: passende Personen aus der Datenbank und passende Roblox-Accounts (ab 3 Zeichen, über die Roblox-Suche). Ein Klick bzw. Pfeiltasten + Enter öffnet die Akte oder legt den Roblox-Account direkt als Person an.
-- **Strafregister** (rechts): Strafe aus dem Strafkatalog (`lib/katalog.js`, Straftaten Nr. 1–27, Ordnungswidrigkeiten Nr. 31–52) suchen, z. B. „Raub“, „249“ oder „StVO“, und anklicken: Die Person bekommt sie sofort. Geldstrafen sind fest; „+ Haft“ heißt, die Person wird ins Gefängnis (Notruf Hamburg) gebracht, ohne feste Dauer. Zusätze wie „Diebesgut einziehen“ stehen dabei. Oben steht, was **ausstehend** ist (Geldstrafe, ob Haft); mit „Erledigt“ wird es abgehakt. Solange eine Person ausstehende Strafen hat, gilt sie automatisch als **Fahndung**; danach wieder der eingestellte Status. Listen sind nach Status sortiert (Fahndung, Bewährung, Sauber); innerhalb von Fahndung und Bewährung steht oben, wer den neuesten Eintrag hat (Strafe oder ausgestellter Haftbefehl). Ausstehende Strafen lassen sich bei einem Fehlklick entfernen.
+- **Strafregister** (rechts): Strafe aus dem Strafkatalog (`lib/katalog.js`, Strafgesetzbuch der Polizei, § 1 bis § 35, mit Erklärung) suchen, z. B. „Raub“, „13“ oder „Unfall“, und anklicken: Die Person bekommt sie sofort. Geldstrafen sind fest; „+ Haft“ heißt, die Person wird ins Gefängnis (Notruf Hamburg) gebracht, ohne feste Dauer. Zusätze wie „Diebesgut einziehen“ stehen dabei. Oben steht, was **ausstehend** ist (Geldstrafe, ob Haft); mit „Erledigt“ wird es abgehakt. Solange eine Person ausstehende Strafen hat, gilt sie automatisch als **Fahndung**; danach wieder der eingestellte Status. Listen sind nach Status sortiert (Fahndung, Bewährung, Sauber); innerhalb von Fahndung und Bewährung steht oben, wer den neuesten Eintrag hat (Strafe oder ausgestellter Haftbefehl). Ausstehende Strafen lassen sich bei einem Fehlklick entfernen.
 
 - **Beschreibung** pro Person: Fraktion (z. B. Kartell), Rang in der Fraktion und freier Text. Jeder Beamte darf sie ändern, Änderungen stehen im Protokoll. Die Personensuche findet auch Fraktionen; ein Klick auf die Fraktion zeigt alle Mitglieder.
 - **Fraktionen** (Tab links): alle Fraktionen mit Mitgliederzahl und gültigen Waffenscheinen; die Seite einer Fraktion zeigt Beschreibung, Waffenscheine und alle Mitglieder mit Rang. Anlegen (auch ohne Mitglieder) und beschreiben mit dem Recht „Fraktionen bearbeiten“, leere Fraktionen löschen mit „Admin“.
@@ -68,7 +68,7 @@ Mit Discord-Anmeldung: Sitzungs-Cookie `polis_session` (über `/api/auth/discord
 | PATCH | `/api/people/:id` | `status`, `danger`, `name` ändern |
 | GET | `/api/people/:id/akte` | Strafregister lesen |
 | GET | `/api/katalog` | Strafkatalog (öffentlich, für die Seite) |
-| POST | `/api/people/:id/akte` | Strafe vergeben (`entries: [{ nr: 8 }]`, Nummer laut Katalog); Betrag und Haft kommen aus dem Katalog |
+| POST | `/api/people/:id/akte` | Strafe vergeben (`entries: [{ nr: 113 }]`, 100 + Paragraph); Betrag und Haft kommen aus dem Katalog |
 | PATCH | `/api/people/:id/akte` | `{ erledigt: true }`: alle ausstehenden Strafen erledigt |
 | PATCH / DELETE | `/api/people/:id/akte/:eintrag` | `{ erledigt }` erledigen / ausstehenden Eintrag löschen |
 | PUT | `/api/people/:id/kripo` | `{ aktiv, hinweis }` Kripo-Markierung setzen/entfernen (Recht „kripo_setzen“) |

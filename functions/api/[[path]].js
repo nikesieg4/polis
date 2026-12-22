@@ -12,7 +12,7 @@ import { discordConfigured, discordMissing, handleAuth, requireMember, noAccess,
 import { PERMS, PERM_KEYS, RECHTE_SCHEMA, loadMatrix, permsFor, saveMatrix, aussperrFehler } from '../../lib/rechte.js';
 import { SCHICHT_SCHEMA, SCHICHT_MIGRATIONS, handleSchicht } from '../../lib/schicht.js';
 import { einheitFuer } from '../../lib/rollen.js';
-import { KATALOG, KATALOG_BY_NR, label, katalogFuer } from '../../lib/katalog.js';
+import { KATALOG, KATALOG_BY_NR, label } from '../../lib/katalog.js';
 import { REGISTER_SCHEMA, handleRegister } from '../../lib/register.js';
 import { GRUNDRISS_SCHEMA, handleGrundrisse } from '../../lib/grundriss.js';
 import { WAFFENSCHEIN_SCHEMA, handleWaffenschein } from '../../lib/waffenschein.js';
